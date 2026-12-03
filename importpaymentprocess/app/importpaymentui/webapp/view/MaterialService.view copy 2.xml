@@ -1,0 +1,239 @@
+<mvc:View
+    controllerName="importpaymentui.controller.MaterialService"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:f="sap.f"
+    xmlns:core="sap.ui.core"
+    displayBlock="true">
+
+    <f:DynamicPage
+        id="paymentRequestPage"
+        headerExpanded="true"
+        toggleHeaderOnTitleClick="true"
+        showFooter="true"
+        busy="{view>/busy}"
+        busyIndicatorDelay="0">
+
+        <!-- ============ TITLE ============ -->
+        <f:title>
+            <f:DynamicPageTitle>
+                <f:heading>
+                    <Title text="Import Payment Request"/>
+                </f:heading>
+
+                <f:expandedContent>
+                    <Text text="Create and process treasury payment requests"/>
+                </f:expandedContent>
+
+                <f:snappedContent>
+                    <ObjectStatus
+                        text="{request>/requestNumber}"
+                        state="None"/>
+                </f:snappedContent>
+
+                <f:actions>
+                    <ObjectStatus
+                        text="{request>/status}"
+                        state="{request>/statusState}"
+                        inverted="true"/>
+                </f:actions>
+            </f:DynamicPageTitle>
+        </f:title>
+
+        <!-- ============ HEADER: REQUEST INFO + DOCUMENT SELECTION ============ -->
+        <f:header>
+            <f:DynamicPageHeader pinnable="true">
+                <VBox width="100%">
+
+                    <!-- request facts -->
+                    <HBox wrap="Wrap" class="sapUiSmallMarginBottom">
+                        <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                            <Label text="Request number"/>
+                            <ObjectIdentifier title="{request>/requestNumber}"/>
+                        </VBox>
+                        <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                            <Label text="Display ID"/>
+                            <Text text="{request>/requestDisplayId}"/>
+                        </VBox>
+                        <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                            <Label text="Requested by"/>
+                            <Text text="{request>/requestedBy}"/>
+                        </VBox>
+                        <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                            <Label text="Request date"/>
+                            <Text text="{request>/requestDate}"/>
+                        </VBox>
+                        <VBox class="sapUiTinyMarginBottom">
+                            <Label text="Payment flow"/>
+                            <Text text="{= ${request>/paymentFlow} || '-' }"/>
+                        </VBox>
+                    </HBox>
+
+                    <!-- payment type -->
+                    <Label text="Payment type" labelFor="paymentTypeSwitch" design="Bold"/>
+                    <SegmentedButton
+                        id="paymentTypeSwitch"
+                        selectedKey="{request>/paymentType}"
+                        selectionChange=".onPaymentTypeChange"
+                        class="sapUiTinyMarginBottom">
+                        <items>
+                            <SegmentedButtonItem
+                                key="Settlement"
+                                icon="sap-icon://receipt"
+                                text="Settlement"/>
+                            <SegmentedButtonItem
+                                key="Advance"
+                                icon="sap-icon://wallet"
+                                text="Advance"/>
+                        </items>
+                    </SegmentedButton>
+
+                    <!-- ADVANCE: pick documents directly -->
+                    <VBox
+                        visible="{view>/isAdvanceMode}"
+                        width="36rem"
+                        class="sapUiSmallMarginTop">
+                        <Label text="Advance documents" labelFor="advanceDocSelect" required="true"/>
+                        <MultiComboBox
+                            id="advanceDocSelect"
+                            width="100%"
+                            placeholder="Select one or more advance documents"
+                            selectionFinish=".onAdvanceSelectionFinish"
+                            items="{
+                                path: 'advanceDocs>/items',
+                                sorter: { path: 'category', group: true },
+                                groupHeaderFactory: '.getCategoryGroupHeader'
+                            }">
+                            <core:Item key="{advanceDocs>key}" text="{advanceDocs>text}"/>
+                        </MultiComboBox>
+                    </VBox>
+
+                    <!-- SETTLEMENT: pick FI / F-47 documents, then fetch -->
+                    <HBox
+                        visible="{= !${view>/isAdvanceMode} }"
+                        alignItems="End"
+                        wrap="Wrap"
+                        class="sapUiSmallMarginTop">
+                        <VBox width="36rem" class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+                            <Label text="FI / F-47 documents" labelFor="settlementDocSelect" required="true"/>
+                            <MultiComboBox
+                                id="settlementDocSelect"
+                                width="100%"
+                                placeholder="Select one or more FI / F-47 documents"
+                                items="{
+                                    path: 'settlementDocs>/items',
+                                    sorter: { path: 'category', group: true },
+                                    groupHeaderFactory: '.getCategoryGroupHeader'
+                                }">
+                                <core:Item key="{settlementDocs>key}" text="{settlementDocs>text}"/>
+                            </MultiComboBox>
+                        </VBox>
+
+                        <Button
+                            text="Fetch documents"
+                            icon="sap-icon://download"
+                            type="Emphasized"
+                            press=".onFetchDocument"
+                            class="sapUiTinyMarginBottom"/>
+                    </HBox>
+
+                </VBox>
+            </f:DynamicPageHeader>
+        </f:header>
+
+        <!-- ============ CONTENT ============ -->
+        <f:content>
+            <VBox width="100%" class="sapUiContentPadding">
+
+                <!-- validation errors -->
+                <MessageStrip
+                    text="{view>/errorText}"
+                    type="Error"
+                    showIcon="true"
+                    visible="{= ${view>/errorCount} > 0 }"
+                    class="sapUiSmallMarginBottom"/>
+
+                <!-- summary + column groups -->
+                <OverflowToolbar class="sapUiSmallMarginBottom">
+                    <ObjectNumber
+                        number="{view>/docCount}"
+                        unit="document(s)"
+                        emphasized="true"/>
+                    <ToolbarSeparator/>
+                    <Label text="Total"/>
+                    <ObjectStatus text="{view>/totalText}" state="Information"/>
+
+                    <ToolbarSpacer/>
+
+                    <Label text="Show columns" labelFor="columnGroupSelect"/>
+                    <MultiComboBox
+                        id="columnGroupSelect"
+                        width="18rem"
+                        placeholder="Select column groups"
+                        selectionFinish=".onColumnGroupChange">
+                        <core:Item key="payment" text="Payment"/>
+                        <core:Item key="shipment" text="Shipment and customs"/>
+                        <core:Item key="service" text="Service and TDS"/>
+                        <core:Item key="advance" text="Advance"/>
+                        <core:Item key="declaration" text="Declaration"/>
+                        <core:Item key="attachments" text="Attachments"/>
+                    </MultiComboBox>
+                </OverflowToolbar>
+
+                <VBox visible="{view>/showMaterial}" class="sapUiSmallMarginBottom">
+                    <core:Fragment
+                        id="materialTbl"
+                        fragmentName="importpaymentui.view.DocumentTable"
+                        type="XML"/>
+                </VBox>
+
+                <VBox visible="{view>/showService}" class="sapUiSmallMarginBottom">
+                    <core:Fragment
+                        id="serviceTbl"
+                        fragmentName="importpaymentui.view.DocumentTable"
+                        type="XML"/>
+                </VBox>
+
+                <!-- remarks -->
+                <Panel
+                    headerText="Remarks"
+                    expandable="true"
+                    expanded="false">
+                    <TextArea
+                        value="{request>/remarks}"
+                        rows="3"
+                        width="100%"
+                        maxLength="500"
+                        showExceededText="true"
+                        placeholder="Add any notes for the approver"/>
+                </Panel>
+
+            </VBox>
+        </f:content>
+
+        <!-- ============ FOOTER ============ -->
+        <f:footer>
+            <OverflowToolbar>
+                <ToolbarSpacer/>
+
+                <Button
+                    text="Clear"
+                    icon="sap-icon://clear-filter"
+                    type="Transparent"
+                    press=".onClear"/>
+
+                <Button
+                    text="Save draft"
+                    icon="sap-icon://save"
+                    press=".onSaveDraft"/>
+
+                <Button
+                    text="Submit request"
+                    icon="sap-icon://paper-plane"
+                    type="Emphasized"
+                    press=".onSubmitRequest"/>
+            </OverflowToolbar>
+        </f:footer>
+
+    </f:DynamicPage>
+</mvc:View>

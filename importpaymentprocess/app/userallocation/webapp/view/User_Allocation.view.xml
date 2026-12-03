@@ -1,0 +1,182 @@
+<mvc:View
+    controllerName="userallocation.controller.User_Allocation"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    displayBlock="true"
+>
+    <Page
+        title="Role Allocation"
+        titleAlignment="Center"
+        showHeader="true"
+        class="raPage"
+    >
+        <content>
+            <VBox class="sapUiLargeMarginBegin sapUiLargeMarginEnd sapUiMediumMarginTop sapUiMediumMarginBottom">
+
+                <!-- Page title -->
+                <Title
+                    text="Role Allocation"
+                    titleStyle="H1"
+                    class="raTitle"
+                />
+                <Text
+                    text="Manage users, email assignments and access roles"
+                    class="sapUiSmallMarginTop sapUiMediumMarginBottom"
+                />
+
+                <!-- Card -->
+                <VBox class="raCard">
+                    <Table
+                        id="RoleTable"
+                        items="{
+                            path: '/RoleAssignment',
+                            parameters: {
+                                $orderby: 'name',
+                                $$updateGroupId: 'changes'
+                            }
+                        }"
+                        mode="MultiSelect"
+                        growing="true"
+                        growingThreshold="50"
+                        selectionChange=".onSelectionChange"
+                        noDataText="No users found. Click 'Add Row' to get started."
+                    >
+                        <headerToolbar>
+                            <OverflowToolbar>
+                                <Title
+                                    text="User Records"
+                                    level="H3"
+                                />
+                                <ToolbarSpacer />
+                                <SearchField
+                                    width="16rem"
+                                    placeholder="Search name or email"
+                                    liveChange=".onSearch"
+                                />
+                                <Select
+                                    id="roleFilter"
+                                    width="10rem"
+                                    selectedKey="ALL"
+                                    change=".onRoleFilterChange"
+                                >
+                                    <core:Item key="ALL" text="All Roles" />
+                                    <core:Item key="TDS" text="TDS" />
+                                    <core:Item key="AP" text="AP" />
+                                    <core:Item key="Treasury" text="Treasury" />
+                                </Select>
+                                <ToolbarSeparator />
+                                <Button
+                                    text="Delete"
+                                    icon="sap-icon://delete"
+                                    type="Transparent"
+                                    enabled="{view>/hasSelection}"
+                                    press=".onDelete"
+                                />
+                                <Button
+                                    text="Add Row"
+                                    icon="sap-icon://add"
+                                    type="Transparent"
+                                    press=".onCreateRow"
+                                />
+                                <Button
+                                    icon="sap-icon://refresh"
+                                    tooltip="Refresh"
+                                    type="Transparent"
+                                    press=".onRefresh"
+                                />
+                            </OverflowToolbar>
+                        </headerToolbar>
+
+                        <columns>
+                            <Column width="30%">
+                                <Text text="Name" />
+                            </Column>
+                            <Column>
+                                <Text text="Mail ID" />
+                            </Column>
+                            <Column width="22rem">
+                                <Text text="Role" />
+                            </Column>
+                        </columns>
+
+                        <items>
+                            <ColumnListItem vAlign="Middle">
+                                <cells>
+                                    <!-- Name -->
+                                    <Input
+                                        value="{name}"
+                                        placeholder="Full name"
+                                        valueState="{
+                                            path: 'name',
+                                            formatter: '.formatNameValueState'
+                                        }"
+                                    />
+
+                                    <!-- Mail ID -->
+                                    <Input
+                                        value="{mailId}"
+                                        placeholder="user@laderatechnology.com"
+                                        type="Email"
+                                        showValueStateMessage="true"
+                                        valueState="{
+                                            path: 'mailId',
+                                            formatter: '.formatMailValueState'
+                                        }"
+                                        valueStateText="Enter a valid email address"
+                                    />
+
+                                    <!-- Role chip + selector -->
+                                    <HBox alignItems="Center">
+                                        <ObjectStatus
+                                            text="{role}"
+                                            icon="{
+                                                path: 'role',
+                                                formatter: '.formatRoleIcon'
+                                            }"
+                                            state="None"
+                                            class="roleChip sapUiSmallMarginEnd"
+                                        >
+                                            <customData>
+                                                <core:CustomData
+                                                    key="role"
+                                                    value="{role}"
+                                                    writeToDom="true"
+                                                />
+                                            </customData>
+                                        </ObjectStatus>
+                                        <Select
+                                            selectedKey="{role}"
+                                            width="9rem"
+                                        >
+                                            <core:Item key="TDS" text="TDS" />
+                                            <core:Item key="AP" text="AP" />
+                                            <core:Item key="Treasury" text="Treasury" />
+                                        </Select>
+                                    </HBox>
+                                </cells>
+                            </ColumnListItem>
+                        </items>
+                    </Table>
+                </VBox>
+            </VBox>
+        </content>
+
+        <footer>
+            <OverflowToolbar>
+                <ToolbarSpacer />
+                <Button
+                    text="Discard"
+                    type="Default"
+                    press=".onDiscard"
+                />
+                <Button
+                    text="Save"
+                    type="Emphasized"
+                    icon="sap-icon://save"
+                    press=".onSave"
+                />
+            </OverflowToolbar>
+        </footer>
+    </Page>
+</mvc:View>

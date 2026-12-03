@@ -1,0 +1,701 @@
+<mvc:View
+    controllerName="importpaymentui.controller.MaterialService"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:table="sap.ui.table"
+    xmlns:u="sap.ui.unified"
+    displayBlock="true"
+    height="100%"
+>
+    <Page
+        id="requestPage"
+        class="ipxPage"
+        showHeader="false"
+        enableScrolling="true"
+    >
+        <content>
+
+            <!-- ================= HERO ================= -->
+            <FlexBox class="ipxHero" alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap">
+                <VBox class="ipxHeroText">
+                    <Text text="TREASURY  •  HOST TO HOST" class="ipxEyebrow" />
+                    <Title text="Import Payment Request" level="H1" titleStyle="H1" class="ipxHeroTitle" />
+                    <HBox class="ipxHeroMeta" wrap="Wrap">
+                        <HBox class="ipxChip" alignItems="Center">
+                            <core:Icon src="sap-icon://number-sign" class="ipxChipIcon" />
+                            <Text text="{request>/requestNumber}" />
+                        </HBox>
+                        <HBox class="ipxChip" alignItems="Center">
+                            <core:Icon src="sap-icon://tag" class="ipxChipIcon" />
+                            <Text text="{request>/requestDisplayId}" />
+                        </HBox>
+                    </HBox>
+                </VBox>
+                <ObjectStatus
+                    text="{request>/status}"
+                    state="{request>/statusState}"
+                    inverted="true"
+                    class="ipxStatus"
+                />
+            </FlexBox>
+
+            <!-- ================= PAYMENT TYPE + DOCUMENTS ================= -->
+            <FlexBox class="ipxCols" wrap="Wrap" alignItems="Stretch">
+
+                <VBox class="ipxCard ipxCardMain">
+                    <HBox alignItems="Center" class="ipxCardHead">
+                        <Title text="Payment type &amp; documents" level="H3" titleStyle="H4" />
+                    </HBox>
+
+                    <FlexBox wrap="Wrap" alignItems="End" class="ipxFormRow">
+                        <VBox class="ipxField">
+                            <Label text="Payment Type" required="true" />
+                            <Select
+                                id="paymentTypeSelect"
+                                width="14rem"
+                                selectedKey="{request>/paymentType}"
+                                change=".onPaymentTypeChange"
+                            >
+                                <core:Item key="Advance" text="Advance" />
+                                <core:Item key="Settlement" text="Settlement" />
+                            </Select>
+                        </VBox>
+
+                        <!-- Settlement only -->
+                        <VBox class="ipxField" visible="{= !${view>/isAdvanceMode} }">
+                            <Label text="FI / F-47 Document" required="true" />
+                            <HBox alignItems="Center">
+                                <MultiComboBox
+                                    id="settlementDocSelect"
+                                    width="22rem"
+                                    placeholder="Select FI / F-47 document(s)"
+                                    items="{
+                                        path: 'settlementDocs>/items',
+                                        sorter: { path: 'category', group: true },
+                                        groupHeaderFactory: '.getCategoryGroupHeader'
+                                    }"
+                                    class="sapUiTinyMarginEnd"
+                                >
+                                    <core:Item key="{settlementDocs>key}" text="{settlementDocs>text}" />
+                                </MultiComboBox>
+
+                                <Button
+                                    text="Fetch Details"
+                                    icon="sap-icon://download"
+                                    type="Emphasized"
+                                    class="ipxFetchBtn"
+                                    press=".onFetchDocument"
+                                />
+                            </HBox>
+                        </VBox>
+
+                        <!-- Advance only -->
+                        <VBox class="ipxField" visible="{view>/isAdvanceMode}">
+                            <Label text="Advance Document" required="true" />
+                            <MultiComboBox
+                                id="advanceDocSelect"
+                                width="26rem"
+                                placeholder="Select advance document(s)"
+                                items="{
+                                    path: 'advanceDocs>/items',
+                                    sorter: { path: 'category', group: true },
+                                    groupHeaderFactory: '.getCategoryGroupHeader'
+                                }"
+                                selectionFinish=".onAdvanceSelectionFinish"
+                            >
+                                <core:Item key="{advanceDocs>key}" text="{advanceDocs>text}" />
+                            </MultiComboBox>
+                        </VBox>
+                    </FlexBox>
+                </VBox>
+            </FlexBox>
+
+            <!-- ================= DOCUMENTS TABLE ================= -->
+            <VBox class="ipxCard ipxTableCard">
+                <table:Table
+                    id="documentTable"
+                    class="ipxTable"
+                    rows="{docs>/items}"
+                    selectionMode="None"
+                    visibleRowCountMode="Interactive"
+                    visibleRowCount="8"
+                    minAutoRowCount="3"
+                    rowHeight="2.75rem"
+                    fixedColumnCount="2"
+                    enableColumnReordering="false"
+                    busy="{view>/busy}"
+                >
+                    <table:extension>
+                        <OverflowToolbar class="ipxToolbar">
+                            <core:Icon src="sap-icon://table-view" class="ipxToolbarIcon" />
+                            <Title text="{= ${view>/isAdvanceMode} ? 'Advance documents' : 'FI / F-47 documents' }" />
+                            <ObjectStatus text="{view>/docCount} document(s)" state="Information" class="sapUiSmallMarginBegin" />
+                            <ToolbarSpacer />
+                            <Label text="Add details:" />
+                            <MultiComboBox
+                                id="columnGroupSelect"
+                                width="22rem"
+                                placeholder="Select what to show in the table"
+                                showSelectAll="true"
+                                selectionFinish=".onColumnGroupChange"
+                            >
+                                <core:Item key="payment" text="Payment" enabled="{view>/avail/payment}" />
+                                <core:Item key="shipment" text="Shipment &amp; Customs" enabled="{view>/avail/shipment}" />
+                                <core:Item key="service" text="Service &amp; TDS" enabled="{view>/avail/service}" />
+                                <core:Item key="advance" text="Advance" enabled="{view>/avail/advance}" />
+                                <core:Item key="declaration" text="Declaration" enabled="{view>/avail/declaration}" />
+                                <core:Item key="attachments" text="Attachments" enabled="{view>/avail/attachments}" />
+                            </MultiComboBox>
+                        </OverflowToolbar>
+                    </table:extension>
+
+                    <table:columns>
+                    <table:Column width="3rem" hAlign="Center">
+                        <table:multiLabels><Label text="" /><Label text="" /></table:multiLabels>
+                        <table:template>
+                            <Button icon="sap-icon://decline" type="Transparent" tooltip="Remove document" press=".onRemoveItem" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="9rem" headerSpan="12">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="FI Document" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <ObjectIdentifier title="{docs>fiDocument}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="9rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="PO Number" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>poNumber}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="5rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Line Item" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>lineItem}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="8rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Vendor Code" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>vendorCode}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="14rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Supplier Name" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>supplierName}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="16rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Description" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>description}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="7rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Category" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>poCategory}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="8rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Payment Type" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>paymentType}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="10rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Invoice No." wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>invoiceNumber}" editable="{docs>invoiceNumberEditable}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="9rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Invoice Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>invoiceDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" editable="{docs>invoiceDateEditable}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="10rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Amount" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <ObjectNumber number="{docs>amount}" unit="{docs>invoiceCurrency}" emphasized="true" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column width="8rem">
+                        <table:multiLabels>
+                            <Label text="Document" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDoc" />
+                            <Label text="Capex / Revex" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>capexRevex}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/payment} &amp;&amp; ${view>/avail/payment} }" width="14rem" headerSpan="5">
+                        <table:multiLabels>
+                            <Label text="Payment" design="Bold" textAlign="Center" width="100%" class="grpLabel grpPay" />
+                            <Label text="Purpose Code *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Select width="100%" selectedKey="{docs>purposeCode}" forceSelection="false" items="{purposeCodes>/items}">
+                                <core:Item key="{purposeCodes>key}" text="{purposeCodes>text}" />
+                            </Select>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/payment} &amp;&amp; ${view>/avail/payment} }" width="12rem">
+                        <table:multiLabels>
+                            <Label text="Payment" design="Bold" textAlign="Center" width="100%" class="grpLabel grpPay" />
+                            <Label text="Payment Terms *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>paymentTerms}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/payment} &amp;&amp; ${view>/avail/payment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Payment" design="Bold" textAlign="Center" width="100%" class="grpLabel grpPay" />
+                            <Label text="Payment Due Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>paymentDueDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canSettle}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/payment} &amp;&amp; ${view>/avail/payment} }" width="14rem">
+                        <table:multiLabels>
+                            <Label text="Payment" design="Bold" textAlign="Center" width="100%" class="grpLabel grpPay" />
+                            <Label text="Credit Note Details" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>creditNoteDetails}" visible="{docs>canSettle}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/payment} &amp;&amp; ${view>/avail/payment} }" width="12rem">
+                        <table:multiLabels>
+                            <Label text="Payment" design="Bold" textAlign="Center" width="100%" class="grpLabel grpPay" />
+                            <Label text="Credit Note Document" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>creditNoteDocument}" visible="{docs>canSettle}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem" headerSpan="10">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Last Delivery Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>lastMaterialDeliveryDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Country of Origin" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>countryOfOrigin}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="9rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Mode of Transport" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>modeOfTransport}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Shipment Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>shipmentDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="11rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Port of Discharge" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>portOfDischarge}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="7rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Port Code" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>portCode}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Bill of Entry No." wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>billOfEntryNumber}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Bill of Entry Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>billOfEntryDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Bill of Lading No." wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>billOfLadingNumber}" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/shipment} &amp;&amp; ${view>/avail/shipment} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Shipment &amp; Customs" design="Bold" textAlign="Center" width="100%" class="grpLabel grpShip" />
+                            <Label text="Bill of Lading Date" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>billOfLadingDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canShip}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="11rem" headerSpan="8">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="Last Service Completion" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <DatePicker value="{docs>lastServiceCompletionDate}" valueFormat="yyyy-MM-dd" displayFormat="dd-MM-yyyy" visible="{docs>canServiceSettle}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="Non-PO Cases" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>nonPOCases}" visible="{docs>canService}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="TDS Deduction *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Select width="100%" selectedKey="{docs>tdsDecision}" forceSelection="false" visible="{docs>canService}" items="{tdsDecisionOptions>/items}" change=".onTdsChange">
+                                <core:Item key="{tdsDecisionOptions>key}" text="{tdsDecisionOptions>text}" />
+                            </Select>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="9rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="TDS Gross" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>tdsGross}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="7rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="TDS Rate (%)" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>tdsRate}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="8rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="TDS Value" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>tdsValue}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="9rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="Net Payable" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>tdsNet}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/service} &amp;&amp; ${view>/avail/service} }" width="6rem" hAlign="Center">
+                        <table:multiLabels>
+                            <Label text="Service &amp; TDS" design="Bold" textAlign="Center" width="100%" class="grpLabel grpSvc" />
+                            <Label text="Gross-up" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <CheckBox selected="{docs>grossUp}" editable="false" visible="{docs>canService}" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="10rem" hAlign="End" headerSpan="6">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Down Payment in PO" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>downPaymentAmount}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="10rem" hAlign="End">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Already Processed" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>downPaymentUsed}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="10rem">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Budget IO" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>budgetIO}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="12rem">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Location" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>location}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="11rem">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Contact Number *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Input value="{docs>contactNo}" visible="{docs>canAdvance}" type="Tel" maxLength="20" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/advance} &amp;&amp; ${view>/avail/advance} }" width="16rem">
+                        <table:multiLabels>
+                            <Label text="Advance" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAdv" />
+                            <Label text="Contact Mail" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <Text text="{docs>contactMail}" maxLines="1" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/declaration} &amp;&amp; ${view>/avail/declaration} }" width="8rem" hAlign="Center">
+                        <table:multiLabels>
+                            <Label text="Declaration" design="Bold" textAlign="Center" width="100%" class="grpLabel grpDecl" />
+                            <Label text="Declaration *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <CheckBox selected="{docs>declarationConfirmed}" visible="{docs>needsDeclaration}" tooltip="Declaration" />
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem" headerSpan="6">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="Commercial Invoice *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/commercialInvoice/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/commercialInvoice/fileName} }" />
+                                <Text text="{docs>att/commercialInvoice/fileName}" tooltip="{docs>att/commercialInvoice/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/commercialInvoice/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/commercialInvoice/fileName} &amp;&amp; ${docs>att/commercialInvoice/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/commercialInvoice/fileName} &amp;&amp; !${docs>att/commercialInvoice/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="commercialInvoice" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/commercialInvoice/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="commercialInvoice" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="PO Copy *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/poCopy/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/poCopy/fileName} }" />
+                                <Text text="{docs>att/poCopy/fileName}" tooltip="{docs>att/poCopy/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/poCopy/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/poCopy/fileName} &amp;&amp; ${docs>att/poCopy/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/poCopy/fileName} &amp;&amp; !${docs>att/poCopy/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="poCopy" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/poCopy/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="poCopy" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="BOE Copy *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/boeCopy/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/boeCopy/fileName} }" />
+                                <Text text="{docs>att/boeCopy/fileName}" tooltip="{docs>att/boeCopy/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/boeCopy/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/boeCopy/fileName} &amp;&amp; ${docs>att/boeCopy/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/boeCopy/fileName} &amp;&amp; !${docs>att/boeCopy/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="boeCopy" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/boeCopy/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="boeCopy" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="Bill of Lading Copy *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/bolCopy/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/bolCopy/fileName} }" />
+                                <Text text="{docs>att/bolCopy/fileName}" tooltip="{docs>att/bolCopy/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/bolCopy/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/bolCopy/fileName} &amp;&amp; ${docs>att/bolCopy/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/bolCopy/fileName} &amp;&amp; !${docs>att/bolCopy/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="bolCopy" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/bolCopy/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="bolCopy" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="Credit Note (if applicable)" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/creditNote/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/creditNote/fileName} }" />
+                                <Text text="{docs>att/creditNote/fileName}" tooltip="{docs>att/creditNote/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/creditNote/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/creditNote/fileName} &amp;&amp; ${docs>att/creditNote/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/creditNote/fileName} &amp;&amp; !${docs>att/creditNote/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="creditNote" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/creditNote/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="creditNote" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    <table:Column visible="{= ${view>/cols/attachments} &amp;&amp; ${view>/avail/attachments} }" width="17rem">
+                        <table:multiLabels>
+                            <Label text="Attachments" design="Bold" textAlign="Center" width="100%" class="grpLabel grpAtt" />
+                            <Label text="Head Approval Mail *" wrapping="true" />
+                        </table:multiLabels>
+                        <table:template>
+                            <HBox renderType="Bare" alignItems="Center" class="attSlot" visible="{docs>att/headApproval/applicable}">
+                                <core:Icon src="sap-icon://accept" class="attOk" visible="{= !!${docs>att/headApproval/fileName} }" />
+                                <Text text="{docs>att/headApproval/fileName}" tooltip="{docs>att/headApproval/fileName}" wrapping="false" class="attName" visible="{= !!${docs>att/headApproval/fileName} }" />
+                                <ObjectStatus text="Required" state="Warning" class="attHint" visible="{= !${docs>att/headApproval/fileName} &amp;&amp; ${docs>att/headApproval/required} }" />
+                                <Text text="Optional" wrapping="false" class="attHint attOptional" visible="{= !${docs>att/headApproval/fileName} &amp;&amp; !${docs>att/headApproval/required} }" />
+                                <u:FileUploader width="2.5rem" class="attUpload" buttonOnly="true" iconOnly="true" icon="sap-icon://upload" tooltip="Upload" multiple="false" sendXHR="false" change=".onFileChange">
+                                    <u:customData><core:CustomData key="slot" value="headApproval" /></u:customData>
+                                </u:FileUploader>
+                                <Button icon="sap-icon://delete" type="Transparent" tooltip="Remove" enabled="{= !!${docs>att/headApproval/fileName} }" press=".onDeleteAttachment">
+                                    <customData><core:CustomData key="slot" value="headApproval" /></customData>
+                                </Button>
+                            </HBox>
+                        </table:template>
+                    </table:Column>
+                    </table:columns>
+
+                    <table:noData>
+                        <IllustratedMessage
+                            illustrationType="sapIllus-NoEntries"
+                            illustrationSize="Spot"
+                            title="No documents"
+                            description="{= ${view>/isAdvanceMode} ? 'Select an advance document to continue' : 'Select FI / F-47 documents and click Fetch Details' }"
+                        />
+                    </table:noData>
+                </table:Table>
+
+                <MessageStrip
+                    class="ipxNote"
+                    type="Information"
+                    showIcon="true"
+                    text="Declaration (tick for each applicable document): only in case of advance stating to submit the final invoice on completion of service and as per RBI Guidelines the service should be completed within 6 months from the advance payment date. If TDS Deduction is set to Disagree (gross-up), the Head Approval Mail attachment becomes required for that FI."
+                />
+            </VBox>
+        </content>
+
+        <!-- ================= FOOTER ================= -->
+        <footer>
+            <OverflowToolbar class="ipxFooter">
+                <MessageStrip
+                    text="{view>/errorText}"
+                    type="Error"
+                    showIcon="true"
+                    visible="{= ${view>/errorCount} > 0 }"
+                />
+
+                <ToolbarSpacer />
+
+                <Button text="Clear" type="Transparent" icon="sap-icon://clear-filter" class="ipxBtnGhost" press=".onClear" />
+                <Button text="Save Draft" icon="sap-icon://save" class="ipxBtnOutline" press=".onSaveDraft" />
+                <Button text="Submit Request" type="Emphasized" icon="sap-icon://paper-plane" class="ipxBtnPrimary" press=".onSubmitRequest" />
+            </OverflowToolbar>
+        </footer>
+    </Page>
+</mvc:View>

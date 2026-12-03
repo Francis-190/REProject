@@ -1,0 +1,1 @@
+using payment.srv.PaymentService as service from '../../srv/service';

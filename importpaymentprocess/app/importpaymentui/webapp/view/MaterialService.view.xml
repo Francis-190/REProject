@@ -1,0 +1,319 @@
+<mvc:View
+    controllerName="importpaymentui.controller.MaterialService"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:f="sap.f"
+    xmlns:core="sap.ui.core"
+    xmlns:form="sap.ui.layout.form"
+    displayBlock="true">
+
+    <f:DynamicPage
+        id="paymentRequestPage"
+        headerExpanded="true"
+        toggleHeaderOnTitleClick="true"
+        showFooter="true"
+        busy="{view>/busy}"
+        busyIndicatorDelay="0">
+
+        <!-- PAGE TITLE -->
+        <f:title>
+            <f:DynamicPageTitle>
+                <f:heading>
+                    <Title text="Import Payment Request"/>
+                </f:heading>
+
+                <f:expandedContent>
+                    <Text text="Select financial documents and prepare them for payment"/>
+                </f:expandedContent>
+
+                <f:snappedContent>
+                    <Text text="{request>/requestNumber}"/>
+                </f:snappedContent>
+
+                <f:actions>
+                    <ObjectStatus
+                        text="{request>/status}"
+                        state="{request>/statusState}"
+                        inverted="true"/>
+                </f:actions>
+            </f:DynamicPageTitle>
+        </f:title>
+
+       
+<f:header>
+    <f:DynamicPageHeader pinnable="true">
+
+        <FlexBox
+            width="100%"
+            alignItems="Start"
+            justifyContent="SpaceBetween"
+            wrap="Wrap">
+
+            <!-- LEFT: PAYMENT TYPE AND DOCUMENT SELECTION -->
+            <VBox class="sapUiLargeMarginEnd sapUiSmallMarginBottom">
+                <layoutData>
+                    <FlexItemData growFactor="1" baseSize="30rem" minWidth="26rem"/>
+                </layoutData>
+
+                <Title
+                    text="Payment Type"
+                    level="H4"
+                    class="sapUiSmallMarginBottom"/>
+
+                <SegmentedButton
+                    id="paymentTypeSwitch"
+                    selectedKey="{request>/paymentType}"
+                    selectionChange=".onPaymentTypeChange">
+                    <items>
+                        <SegmentedButtonItem
+                            key="Settlement"
+                            icon="sap-icon://receipt"
+                            text="Settlement"/>
+                        <SegmentedButtonItem
+                            key="Advance"
+                            icon="sap-icon://wallet"
+                            text="Advance"/>
+                    </items>
+                </SegmentedButton>
+
+                <!-- ADVANCE -->
+                <VBox
+                    visible="{view>/isAdvanceMode}"
+                    class="sapUiSmallMarginTop">
+
+                    <Label
+                        text="Advance Documents"
+                        labelFor="advanceDocSelect"
+                        required="true"/>
+
+                    <MultiComboBox
+                        id="advanceDocSelect"
+                        width="24rem"
+                        placeholder="Select advance documents"
+                        selectionFinish=".onAdvanceSelectionFinish"
+                        items="{
+                            path: 'advanceDocs>/items',
+                            sorter: {
+                                path: 'category',
+                                group: true
+                            },
+                            groupHeaderFactory: '.getCategoryGroupHeader'
+                        }">
+                        <core:Item
+                            key="{advanceDocs>key}"
+                            text="{advanceDocs>text}"/>
+                    </MultiComboBox>
+                </VBox>
+
+                <!-- SETTLEMENT -->
+                <VBox
+                    visible="{= !${view>/isAdvanceMode} }"
+                    class="sapUiSmallMarginTop">
+
+                    <Label
+                        text="FI / F-47 Documents"
+                        labelFor="settlementDocSelect"
+                        required="true"/>
+
+                    <HBox alignItems="Center">
+                        <MultiComboBox
+                            id="settlementDocSelect"
+                            width="24rem"
+                            placeholder="Select FI / F-47 documents"
+                            items="{
+                                path: 'settlementDocs>/items',
+                                sorter: {
+                                    path: 'category',
+                                    group: true
+                                },
+                                groupHeaderFactory: '.getCategoryGroupHeader'
+                            }">
+                            <core:Item
+                                key="{settlementDocs>key}"
+                                text="{settlementDocs>text}"/>
+                        </MultiComboBox>
+
+                        <Button
+                            text="Fetch Documents"
+                            icon="sap-icon://download"
+                            type="Emphasized"
+                            press=".onFetchDocument"
+                            class="sapUiSmallMarginBegin"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+
+            <!-- RIGHT: REQUEST INFORMATION -->
+            <VBox class="sapUiSmallMarginBottom">
+                <layoutData>
+                    <FlexItemData growFactor="0" shrinkFactor="0"/>
+                </layoutData>
+
+                <Title
+                    text="Request Information"
+                    level="H4"
+                    class="sapUiSmallMarginBottom"/>
+
+                <HBox class="sapUiTinyMarginBottom">
+                    <Label text="Request Number" width="9rem"/>
+                    <Text text="{request>/requestNumber}"/>
+                </HBox>
+
+                <HBox class="sapUiTinyMarginBottom">
+                    <Label text="Display ID" width="9rem"/>
+                    <Text text="{request>/requestDisplayId}"/>
+                </HBox>
+
+                <HBox class="sapUiTinyMarginBottom">
+                    <Label text="Requested By" width="9rem"/>
+                    <Text text="{request>/requestedBy}"/>
+                </HBox>
+
+                <HBox class="sapUiTinyMarginBottom">
+                    <Label text="Request Date" width="9rem"/>
+                    <Text text="{request>/requestDate}"/>
+                </HBox>
+
+                <HBox>
+                    <Label text="Payment Flow" width="9rem"/>
+                    <Text text="{= ${request>/paymentFlow} || '-' }"/>
+                </HBox>
+            </VBox>
+
+        </FlexBox>
+    </f:DynamicPageHeader>
+</f:header>
+
+        <!-- MAIN CONTENT -->
+        <f:content>
+            <VBox
+                width="100%"
+                class="sapUiContentPadding">
+
+                <!-- VALIDATION ERRORS -->
+                <MessageStrip
+                    text="{view>/errorText}"
+                    type="Error"
+                    showIcon="true"
+                    visible="{= ${view>/errorCount} > 0 }"
+                    class="sapUiSmallMarginBottom"/>
+
+                <!-- DOCUMENT SUMMARY AND COLUMN SETTINGS -->
+                <OverflowToolbar
+                    class="sapUiSmallMarginBottom">
+
+                    <Title
+                        text="Selected Documents"
+                        level="H4"/>
+
+                    <ToolbarSpacer/>
+
+                    <ObjectNumber
+                        number="{view>/docCount}"
+                        unit="document(s)"
+                        emphasized="true"/>
+
+                    <ToolbarSeparator/>
+
+                    <Label text="Total"/>
+
+                    <ObjectStatus
+                        text="{view>/totalText}"
+                        state="Information"/>
+
+                    <ToolbarSeparator/>
+
+                    <Label
+                        text="Show Columns"
+                        labelFor="columnGroupSelect"/>
+
+                    <MultiComboBox
+                        id="columnGroupSelect"
+                        width="18rem"
+                        placeholder="Select column groups"
+                        selectionFinish=".onColumnGroupChange">
+
+                        <core:Item key="payment" text="Payment"/>
+                        <core:Item key="shipment" text="Shipment and Customs"/>
+                        <core:Item key="service" text="Service and TDS"/>
+                        <core:Item key="advance" text="Advance"/>
+                        <core:Item key="declaration" text="Declaration"/>
+                        <core:Item key="attachments" text="Attachments"/>
+                    </MultiComboBox>
+
+                </OverflowToolbar>
+
+                <!-- MATERIAL DOCUMENT TABLE -->
+                <VBox
+                    visible="{view>/showMaterial}"
+                    class="sapUiSmallMarginBottom">
+
+                    <core:Fragment
+                        id="materialTbl"
+                        fragmentName="importpaymentui.view.DocumentTable"
+                        type="XML"/>
+                </VBox>
+
+                <!-- SERVICE DOCUMENT TABLE -->
+                <VBox
+                    visible="{view>/showService}"
+                    class="sapUiSmallMarginBottom">
+
+                    <core:Fragment
+                        id="serviceTbl"
+                        fragmentName="importpaymentui.view.DocumentTable"
+                        type="XML"/>
+                </VBox>
+
+                <!-- REMARKS -->
+                <Panel
+                    headerText="Additional Information"
+                    expandable="true"
+                    expanded="false"
+                    class="sapUiSmallMarginTop">
+
+                    <VBox class="sapUiSmallMargin">
+                        <Label
+                            text="Remarks"
+                            labelFor="remarksInput"/>
+
+                        <TextArea
+                            id="remarksInput"
+                            value="{request>/remarks}"
+                            rows="3"
+                            width="100%"
+                            maxLength="500"
+                            showExceededText="true"
+                            placeholder="Add any notes for the approver"/>
+                    </VBox>
+                </Panel>
+
+            </VBox>
+        </f:content>
+
+        <!-- FOOTER ACTIONS -->
+        <f:footer>
+            <OverflowToolbar>
+                <ToolbarSpacer/>
+
+                <Button
+                    text="Clear"
+                    icon="sap-icon://clear-filter"
+                    type="Transparent"
+                    press=".onClear"/>
+
+                <Button
+                    text="Save Draft"
+                    icon="sap-icon://save"
+                    press=".onSaveDraft"/>
+
+                <Button
+                    text="Submit Request"
+                    icon="sap-icon://paper-plane"
+                    type="Emphasized"
+                    press=".onSubmitRequest"/>
+            </OverflowToolbar>
+        </f:footer>
+
+    </f:DynamicPage>
+</mvc:View>
